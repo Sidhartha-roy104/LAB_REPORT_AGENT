@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MediVault — Overview</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="api.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar-root"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1 id="greeting">Good afternoon 👋</h1>
+                    <p class="page-sub">Here's your health snapshot for today — <span id="today-date">...</span></p>
+                </div>
+                <a href="dashboard-upload.html" class="btn-primary">+ Upload Report</a>
+            </div>
+
+            <div class="alert-banner" id="abnormal-alert" style="display:none">
+                <span class="alert-icon">⚠️</span>
+                <div><strong id="abn-count">0 Abnormal Values Detected</strong> in your latest report.
+                    <a href="dashboard-analysis.html">View AI Analysis →</a>
+                </div>
+            </div>
+
+            <div class="metrics-grid" id="metrics-root">
+                <div class="text-muted">Loading metrics...</div>
+            </div>
+
+            <div class="overview-bottom">
+                <div class="recent-reports">
+                    <h3>Recent Reports</h3>
+                    <div class="report-list" id="reports-root">
+                        <div class="text-muted" style="font-size:0.85rem">No reports uploaded yet.</div>
+                    </div>
+                </div>
+                <div class="health-profile-card" id="profile-root">
+                    <h3>Health Profile</h3>
+                    <div class="text-muted">Loading profile...</div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="sidebar.js"></script>
+    <script>
+        requireAuth();
+        renderSidebar('dashboard-overview.html');
+        const patient = Session.get();
+
+        document.getElementById('greeting').innerHTML = `Hi, ${patient.name} 👋`;
+        document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+        // Render profile
+        const allergies = patient.allergies && patient.allergies.length ? patient.allergies.map(a => a.name).join(', ') : 'None';
+        const conditions = patient.chronic_conditions && patient.chronic_conditions.length ? patient.chronic_conditions.join(', ') : 'None';
+
+        document.getElementById('profile-root').innerHTML = `
+    <h3>Health Profile</h3>
+    <div class="hp-row"><span class="hp-label">Blood Group</span><span class="hp-value blood">${patient.blood_group || 'Unknown'}</span></div>
+    <div class="hp-row"><span class="hp-label">Allergies</span><span class="hp-value">${allergies}</span></div>
+    <div class="hp-row"><span class="hp-label">Conditions</span><span class="hp-value">${conditions}</span></div>
+    <div class="hp-row"><span class="hp-label">Age/Gender</span><span class="hp-value">${patient.age}y ${patient.gender}</span></div>
+    <a href="dashboard-history.html" class="btn-ghost btn-full" style="margin-top:1rem;text-align:center;text-decoration:none;display:block">View Full History →</a>
+  `;
+
+        // Fetch reports
+        async function loadData() {
+            try {
+                const res = await API.getHistory(patient.patient_id);
+                const reports = res.data || [];
+
+                const repHtml = reports.length ? [...reports].reverse().slice(0, 3).map(r => {
+                    const abn = r.abnormal_values ? r.abnormal_values.length : 0;
+                    const b = abn > 0 ? `<span class="report-badge warning">${abn} Flags</span>` : `<span class="report-badge normal">Normal</span>`;
+                    return `<div class="report-item"><div class="report-icon">📄</div><div class="report-info"><strong>${r.filename}</strong><span>${r.report_date}</span></div>${b}</div>`;
+                }).join('') : '<div class="text-muted" style="font-size:0.85rem">No reports uploaded yet. <a href="dashboard-upload.html" style="color:var(--accent)">Upload one now</a>.</div>';
+                document.getElementById('reports-root').innerHTML = repHtml;
+
+                if (reports.length > 0) {
+                    const latest = reports[reports.length - 1];
+                    Session.saveReport(latest); // Cache for analysis page
+
+                    const abnLen = latest.abnormal_values ? latest.abnormal_values.length : 0;
+                    if (abnLen > 0) {
+                        document.getElementById('abnormal-alert').style.display = 'flex';
+                        document.getElementById('abn-count').textContent = `${abnLen} Abnormal Values Detected`;
+                    }
+
+                    // Fill metrics top row
+                    const mv = latest.all_values || [];
+                    const topMetrics = mv.slice(0, 6);
+                    document.getElementById('metrics-root').innerHTML = topMetrics.map(m => {
+                        let sClass = 'normal'; if (m.status === 'low') sClass = 'low'; if (m.status === 'high') sClass = 'warning';
+                        let capStatus = m.status.charAt(0).toUpperCase() + m.status.slice(1);
+                        let w = 50; if (m.status === 'high') w = 80; if (m.status === 'low') w = 25;
+                        return `
+            <div class="metric-card">
+              <div class="metric-header"><span class="metric-label">${m.test_name}</span><span class="metric-badge ${sClass}">${capStatus}</span></div>
+              <div class="metric-value">${m.value}<span class="metric-unit">${m.unit}</span></div>
+              <div class="metric-bar"><div class="metric-fill ${sClass}" style="width:${w}%"></div></div>
+            </div>`;
+                    }).join('');
+                } else {
+                    document.getElementById('metrics-root').innerHTML = '<div class="text-muted" style="grid-column:1/-1">Upload a report to see your metrics here.</div>';
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+        loadData();
+    </script>
+</body>
+
+</html>

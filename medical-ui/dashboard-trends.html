@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MediVault — Health Trends</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="api.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar-root"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>Health Trends</h1>
+                    <p class="page-sub">Tracking key biomarkers across all your uploaded reports</p>
+                </div>
+            </div>
+
+            <!-- Generated dynamically from backend trends -->
+            <!-- <div id="trends-root">
+                <div class="text-muted text-center" style="padding:4rem">Loading trends from AI pipeline...</div>
+            </div> -->
+            <div class="main-content">
+    <div class="page-header">
+        <div>
+            <h1>Trends</h1>
+            <p class="page-sub">Track lab values over time</p>
+        </div>
+    </div>
+
+    <div id="trends-root"></div>
+</div>
+        </main>
+    </div>
+
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="sidebar.js"></script>
+    <script>
+document.addEventListener("DOMContentLoaded", async () => {
+    if (!requireAuth()) return;
+
+    renderSidebar("dashboard-trends.html");
+
+    const patient = Session.get();
+    if (!patient) return;
+
+    try {
+        const res = await API.getTrends(patient.patient_id);
+
+        if (!res.success || !res.data || res.data.length < 2) {
+            document.getElementById('trends-root').innerHTML = `
+                <div class="alert-banner">
+                    Upload at least 2 reports to see trends.
+                </div>`;
+            return;
+        }
+
+        const reports = res.data;
+
+        // 🔥 GROUP BY TEST NAME
+        const grouped = {};
+
+        reports.forEach(report => {
+            report.all_values.forEach(val => {
+                if (!grouped[val.test_name]) {
+                    grouped[val.test_name] = [];
+                }
+
+                grouped[val.test_name].push({
+                    date: report.report_date,
+                    value: parseFloat(val.value)
+                });
+            });
+        });
+
+        renderTrendCharts(grouped);
+
+    } catch (err) {
+        console.error("Trend loading error:", err);
+        document.getElementById('trends-root').innerHTML =
+            `<div class="alert-banner">Error loading trend data.</div>`;
+    }
+});
+
+
+function renderTrendCharts(grouped) {
+    let html = '<div class="metrics-grid">';
+    const plots = [];
+
+    Object.keys(grouped).forEach((test, index) => {
+        const chartId = 'plot-' + index;
+
+        html += `
+            <div class="metric-card" style="grid-column: span 2">
+                <h3>${test}</h3>
+                <div id="${chartId}" style="height:250px;"></div>
+            </div>
+        `;
+
+        plots.push({
+            id: chartId,
+            data: grouped[test]
+        });
+    });
+
+    html += '</div>';
+    document.getElementById('trends-root').innerHTML = html;
+
+    // 🔥 Render charts
+    plots.forEach(plot => {
+        Plotly.newPlot(plot.id, [{
+            x: plot.data.map(d => d.date),
+            y: plot.data.map(d => d.value),
+            type: 'scatter',
+            mode: 'lines+markers'
+        }], {
+            margin: { t: 20 },
+            paper_bgcolor: 'transparent',
+            plot_bgcolor: 'transparent',
+            font: { color: '#e8f0fe' }
+        });
+    });
+}
+</script>
+</body>
+
+</html>

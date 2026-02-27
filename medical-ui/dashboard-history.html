@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MediVault — Medical History</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="api.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar-root"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>Medical History</h1>
+                    <p class="page-sub">Your complete health profile</p>
+                </div>
+                <a href="dashboard-export.html" class="btn-primary">Export PDF</a>
+            </div>
+
+            <div class="history-grid" id="history-content">
+                <div class="text-muted" style="grid-column: span 2">Loading history...</div>
+            </div>
+        </main>
+    </div>
+
+    <script src="sidebar.js"></script>
+    <script>
+        requireAuth();
+        const patient = Session.get();
+        renderSidebar('dashboard-history.html');
+
+        async function loadHistory() {
+            try {
+                const p = patient;
+                let html = '';
+
+                // Conditions
+                const cond = p.chronic_conditions && p.chronic_conditions.length ?
+                    p.chronic_conditions.map(c => `<li><span class="h-tag pink">${c}</span></li>`).join('') :
+                    '<li class="text-muted">None registered</li>';
+                html += `<div class="h-card"><h3>🩺 Chronic Conditions</h3><ul class="h-list">${cond}</ul></div>`;
+
+                // Allergies
+                const allg = p.allergies && p.allergies.length ?
+                    p.allergies.map(a => `<li><span class="h-tag red">${a.name}</span></li>`).join('') :
+                    '<li class="text-muted">No known allergies</li>';
+                html += `<div class="h-card"><h3>⚠️ Allergies</h3><ul class="h-list">${allg}</ul></div>`;
+
+                // Vitals summary
+                const vit = `<ul class="h-list">
+        <li>Blood Group: <strong>${p.blood_group || 'Unknown'}</strong></li>
+        <li>Age/Gender: <strong>${p.age}y ${p.gender}</strong></li>
+      </ul>`;
+                html += `<div class="h-card"><h3>🩸 Patient Summary</h3>${vit}</div>`;
+
+                // placeholder cards for missing data
+                html += `<div class="h-card"><h3>💊 Current Medications</h3><ul class="h-list"><li class="text-muted">Contact doctor</li></ul></div>`;
+
+                // Fetch dynamic reports
+                const res = await API.getHistory(patient.patient_id);
+                const reports = res.data || [];
+
+                let rHtml = '';
+                if (reports.length === 0) {
+                    rHtml = '<tbody><tr><td colspan="5" class="text-center text-muted">No reports available</td></tr></tbody>';
+                } else {
+                    rHtml = '<tbody>' + reports.reverse().map((r, i) => {
+                        const abn = (r.abnormal_values || []).length;
+                        const bg = abn > 0 ? `<span class="h-tag warn">${abn} Flags</span>` : `<span class="h-tag green">Normal</span>`;
+                        // Store index so analysis page can load it
+                        return `<tr>
+            <td>${r.filename}</td><td>${r.report_date}</td><td>${(r.all_values || []).length || 0}</td>
+            <td>${bg}</td>
+            <td><button class="btn-sm btn-ghost" onclick='viewAnalysis(${JSON.stringify(r)})'>View Analysis</button></td>
+          </tr>`;
+                    }).join('') + '</tbody>';
+                }
+
+                html += `<div class="h-card full">
+        <h3>📋 All Lab Reports</h3>
+        <table class="history-table">
+          <thead><tr><th>Report File</th><th>Date</th><th>Total Tests</th><th>Flags</th><th>Action</th></tr></thead>
+          ${rHtml}
+        </table>
+      </div>`;
+
+                document.getElementById('history-content').innerHTML = html;
+            } catch (e) {
+                document.getElementById('history-content').innerHTML = `<div class="text-danger" style="grid-column:span 2">${e.message}</div>`;
+            }
+        }
+
+        function viewAnalysis(rObj) {
+            Session.saveReport(rObj);
+            window.location.href = 'dashboard-analysis.html';
+        }
+
+        loadHistory();
+    </script>
+</body>
+
+</html>

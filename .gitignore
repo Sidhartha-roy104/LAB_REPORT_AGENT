@@ -1,0 +1,41 @@
+# ── Virtual Environment ───────────────────────────────
+lab_env/
+venv/
+env/
+.env
+
+# ── Python cache ──────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# ── Sample/Test PDFs ──────────────────────────────────
+sample_reports/
+*.pdf
+
+# ── Database ──────────────────────────────────────────
+# MongoDB runs locally — no data files needed
+*.db
+*.sqlite
+
+# ── OS files ──────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE files ─────────────────────────────────────────
+.vscode/
+.idea/
+*.suo
+*.user
+
+# ── Logs ──────────────────────────────────────────────
+*.log
+logs/
+
+# ── Secrets (if you add later) ────────────────────────
+.env
+secrets.py
+config.py

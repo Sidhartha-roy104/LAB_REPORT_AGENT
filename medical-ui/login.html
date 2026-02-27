@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MediVault — Login</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="api.js"></script>
+</head>
+
+<body class="auth-page">
+
+    <div class="auth-card">
+        <div class="text-center" style="margin-bottom:2rem">
+            <div class="nav-brand" style="justify-content:center"><span class="brand-icon">⚕</span> MediVault</div>
+            <h2 style="margin-top:1rem">Patient Login</h2>
+            <p class="text-muted">Enter your unique tracking ID</p>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Patient ID</label>
+            <div style="position:relative">
+                <span
+                    style="position:absolute;left:1rem;top:50%;transform:translateY(-50%);color:var(--text-muted)">🆔</span>
+                <input type="text" id="l-pid" class="form-input" placeholder="MV-2025-XXXXX"
+                    style="padding-left:2.5rem;text-transform:uppercase" />
+            </div>
+        </div>
+
+        <button id="login-btn" class="btn-primary btn-full btn-lg mt-1" onclick="doLogin()">Secure Login →</button>
+
+        <div class="text-center" style="margin-top:2rem;padding-top:1.5rem;border-top:1px solid rgba(255,255,255,0.05)">
+            <p class="text-muted" style="font-size:0.9rem;margin-bottom:0.5rem">First time here?</p>
+            <a href="register.html" class="btn-ghost btn-full">Create Patient Profile</a>
+        </div>
+    </div>
+
+    <script>
+        async function doLogin() {
+            const pid = document.getElementById('l-pid').value.trim().toUpperCase();
+            if (!pid) return alert('Please enter Patient ID');
+
+            const btn = document.getElementById('login-btn');
+            btn.innerHTML = '<span class="spinner"></span> Logging in...';
+            btn.disabled = true;
+
+            try {
+                const res = await API.getPatient(pid);
+                Session.save(res.data);
+                window.location.href = 'dashboard-overview.html';
+            } catch (e) {
+                alert("Invalid Patient ID. Please check and try again.");
+                btn.innerHTML = 'Secure Login →';
+                btn.disabled = false;
+            }
+        }
+
+        document.getElementById('l-pid').addEventListener('keypress', e => {
+            if (e.key === 'Enter') doLogin();
+        });
+    </script>
+</body>
+
+</html>

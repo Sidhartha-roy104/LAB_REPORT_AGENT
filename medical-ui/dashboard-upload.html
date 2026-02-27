@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Upload Lab Report</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api.js"></script>
+    <script src="sidebar.js"></script>
+</head>
+<body>
+
+<div class="app-layout">
+    <div id="sidebar-root" class="sidebar"></div>
+
+    <div class="main-content">
+        <div class="page-header">
+            <div>
+                <h1>Upload Lab Report</h1>
+                <p class="page-sub">Upload your diagnostic PDF report for AI analysis</p>
+            </div>
+        </div>
+
+        <div class="upload-area">
+            <div class="upload-icon">📄</div>
+            <div class="upload-text">Select Lab Report (PDF)</div>
+            <input type="file" id="report-file" accept=".pdf" class="form-input" />
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">Report Date</label>
+            <input type="date" id="report-date" class="form-input">
+        </div>
+
+        <button class="btn-primary btn-full" id="upload-btn">
+            Upload & Analyze
+        </button>
+
+        <div id="upload-message" class="mt-2 text-center text-muted"></div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    if (!requireAuth()) return;
+
+    renderSidebar("dashboard-upload.html");
+
+    const patient = Session.get();
+    const uploadBtn = document.getElementById("upload-btn");
+    const fileInput = document.getElementById("report-file");
+    const dateInput = document.getElementById("report-date");
+    const messageBox = document.getElementById("upload-message");
+
+    uploadBtn.addEventListener("click", async () => {
+
+        const selectedFile = fileInput.files[0];
+        const rDate = dateInput.value;
+
+        if (!selectedFile) {
+            alert("Please select a PDF file.");
+            return;
+        }
+
+        if (!selectedFile.name.endsWith(".pdf")) {
+            alert("Only PDF files are allowed.");
+            return;
+        }
+
+        messageBox.textContent = "Uploading and analyzing...";
+        uploadBtn.disabled = true;
+
+        try {
+            const res = await API.uploadReport(
+                patient.patient_id,
+                selectedFile,
+                rDate
+            );
+
+            if (!res.success) {
+                throw new Error(res.message || "Upload failed");
+            }
+
+            // Save latest report for analysis page
+            Session.saveReport(res.data);
+
+            messageBox.textContent = "Upload successful! Redirecting...";
+
+            setTimeout(() => {
+                window.location.href = "dashboard-analysis.html";
+            }, 1000);
+
+        } catch (err) {
+            console.error(err);
+            messageBox.textContent = "Upload failed. Please try again.";
+            uploadBtn.disabled = false;
+        }
+    });
+});
+</script>
+
+</body>
+</html>

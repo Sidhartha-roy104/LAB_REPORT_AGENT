@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Analysis</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api.js"></script>
+    <script src="sidebar.js"></script>
+</head>
+<body>
+
+<div class="app-layout">
+    <div id="sidebar-root" class="sidebar"></div>
+
+    <div class="main-content">
+        <div class="page-header">
+            <div>
+                <h1>AI Analysis</h1>
+                <p class="page-sub">Detailed breakdown of your uploaded report</p>
+            </div>
+        </div>
+
+        <div id="analysis-root"></div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    if (!requireAuth()) return;
+
+    renderSidebar("dashboard-analysis.html");
+
+    const report = Session.getReport();
+
+    if (!report) {
+        document.getElementById("analysis-root").innerHTML = `
+            <div class="alert-banner">
+                No report data available. Please upload a report first.
+            </div>`;
+        return;
+    }
+
+    renderAnalysis(report);
+});
+
+
+function renderAnalysis(report) {
+
+    // 🔹 Summary Section
+    const summarySection = `
+        <div class="ai-summary-card">
+            <div class="ai-avatar">🤖</div>
+            <div class="ai-content">
+                <h3>AI Summary</h3>
+                <p>${report.summary || "No summary available."}</p>
+            </div>
+        </div>
+    `;
+
+    // 🔹 Abnormal Values Section
+    let abnormalSection = '';
+
+    if (!report.abnormal_values || report.abnormal_values.length === 0) {
+        abnormalSection = `
+            <div class="metric-card">
+                <h3>No Abnormal Values Found 🎉</h3>
+                <p class="text-muted">All parameters are within normal range.</p>
+            </div>
+        `;
+    } else {
+
+        const rows = report.abnormal_values.map(v => `
+            <div class="at-row flag-low">
+                <div>${v.test_name || "-"}</div>
+                <div>${v.value || "-"}</div>
+                <div>${v.status || "-"}</div>
+                <div>${v.unit || "-"}</div>
+                <div>${v.explanation ? v.explanation : "—"}</div>
+            </div>
+        `).join("");
+
+        abnormalSection = `
+            <div class="analysis-table">
+                <div class="at-header">
+                    <div>Test</div>
+                    <div>Value</div>
+                    <div>Status</div>
+                    <div>Unit</div>
+                    <div>Explanation</div>
+                </div>
+                ${rows}
+            </div>
+        `;
+    }
+
+    // 🔹 Suggestions Section
+    const suggestionSection = report.suggestions ? `
+        <div class="metric-card mt-2">
+            <h3>Health Suggestions</h3>
+            <p>${typeof report.suggestions === "string"
+                ? report.suggestions
+                : JSON.stringify(report.suggestions, null, 2)}
+            </p>
+        </div>
+    ` : '';
+
+    document.getElementById("analysis-root").innerHTML =
+        summarySection + abnormalSection + suggestionSection;
+}
+</script>
+
+</body>
+</html>

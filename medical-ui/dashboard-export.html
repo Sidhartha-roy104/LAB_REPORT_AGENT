@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MediVault — Export Report</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="api.js"></script>
+</head>
+
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar-root"></aside>
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>Export for Doctor</h1>
+                    <p class="page-sub">Generate a professional PDF summary of your complete health records</p>
+                </div>
+            </div>
+
+            <div class="export-card">
+                <!-- PDF Preview Simulator -->
+                <div class="export-preview">
+                    <h3 style="margin-bottom:1rem;font-size:0.95rem;color:var(--text-muted)">📄 Preview</h3>
+                    <div class="pdf-preview" id="preview-root">
+                        <div style="padding:4rem;text-align:center;color:#888">Loading patient data...</div>
+                    </div>
+                </div>
+
+                <!-- Export Options -->
+                <div class="export-options">
+                    <h3>Export Actions</h3>
+                    <p class="text-muted" style="font-size:0.85rem;margin-bottom:1.5rem">Download your complete
+                        AI-generated health synopsis.</p>
+
+                    <button class="btn-primary btn-full export-btn"
+                        style="height:60px;font-size:1.1rem;margin-bottom:1rem" onclick="downloadPDF()">
+                        📥 Download PDF Report
+                    </button>
+
+                    <div class="export-success" id="export-success"
+                        style="display:none;background:rgba(34, 211, 170, 0.1);color:var(--success);padding:1rem;border-radius:8px;font-size:0.85rem;margin-top:1rem;text-align:center">
+                        ✅ Downloading professional report from AI...</div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="sidebar.js"></script>
+    <script>
+        requireAuth();
+        const patient = Session.get();
+        renderSidebar('dashboard-export.html');
+
+        async function loadPreview() {
+            const today = new Date().toLocaleDateString();
+            let r = Session.getReport();
+            if (!r) {
+                try {
+                    const h = await API.getHistory(patient.patient_id);
+                    if (h.data && h.data.length) r = h.data[h.data.length - 1];
+                } catch (e) { }
+            }
+
+            // Simulate what the backend exporter generated
+            document.getElementById('preview-root').innerHTML = `
+      <div class="pdf-header-bar">
+        <span class="brand-icon" style="font-size:1rem">⚕</span> MediVault — Patient Health Report
+        <span style="margin-left:auto;font-size:0.75rem;opacity:0.7">${today}</span>
+      </div>
+      <div class="pdf-body">
+        <div class="pdf-patient-header" style="display:flex; justify-content:space-between; align-items:flex-start; padding:0.75rem; background:#f8f9ff; border-radius:6px; margin-bottom:0.75rem;">
+          <div>
+            <div style="font-size:1rem;font-weight:700;color:#1a2540">${patient.name}</div>
+            <div style="font-size:0.75rem;color:#666">ID: ${patient.patient_id} · ${patient.blood_group} · Age ${patient.age} · ${patient.gender}</div>
+          </div>
+        </div>
+        
+        <div class="pdf-section-title">AI Synposis Summary</div>
+        <div class="pdf-para">${r ? r.summary : 'No reports found yet.'}</div>
+        
+        <div class="pdf-section-title">Doctor Recommendations</div>
+        <div class="pdf-para">
+          ${r && r.doctor_recs && r.doctor_recs.primary ? 'Primary Recommendation: ' + r.doctor_recs.primary.specialist + ' (' + r.doctor_recs.primary.reason + ')' : 'No specific action required.'}
+        </div>
+        
+        <div style="text-align:center;margin-top:2rem;font-size:0.65rem;color:#aaa;border-top:1px solid #eee;padding-top:0.5rem">
+          Generated via Llama3 / FastAPI backend · Confidential Patient Record
+        </div>
+      </div>
+    `;
+        }
+
+        function downloadPDF() {
+            const el = document.getElementById('export-success');
+            el.style.display = 'block';
+            // Link directly to the FastAPI endpoint to stream the PDF bytes
+            window.location.href = API.exportUrl(patient.patient_id);
+            setTimeout(() => el.style.display = 'none', 4000);
+        }
+
+        loadPreview();
+    </script>
+</body>
+
+</html>
